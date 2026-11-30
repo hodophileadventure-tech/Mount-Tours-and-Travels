@@ -20,6 +20,7 @@ function MainLayout() {
   const [tripFormOpen, setTripFormOpen] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const groupPackages = packages.filter((pkg) => pkg.category === 'Group')
+  const privatePackages = packages.filter((pkg) => pkg.category === 'By Air' || pkg.category === 'By Road')
   const [tripDetails, setTripDetails] = useState({
     name: '',
     email: '',
@@ -27,12 +28,15 @@ function MainLayout() {
     destination: '',
     travelers: '1',
     preferredDates: '',
-    packageTitle: groupPackages[0]?.title ?? '',
+    packageType: 'Private',
+    packageTitle: privatePackages[0]?.title ?? '',
     notes: '',
   })
-  const selectedGroupPackage = groupPackages.find((pkg) => pkg.title === tripDetails.packageTitle)
+  const selectedPackage = tripDetails.packageType === 'Group'
+    ? groupPackages.find((pkg) => pkg.title === tripDetails.packageTitle)
+    : privatePackages.find((pkg) => pkg.title === tripDetails.packageTitle)
   const travelerCount = Number(tripDetails.travelers)
-  const pricePerPerson = selectedGroupPackage?.groupPricing?.perPerson ?? 0
+  const pricePerPerson = selectedPackage?.groupPricing?.perPerson ?? 0
   const estimatedTotal = pricePerPerson * travelerCount
 
   useEffect(() => {
@@ -49,7 +53,18 @@ function MainLayout() {
 
   const handleTripDetailsChange = (event) => {
     const { name, value } = event.target
-    setTripDetails((current) => ({ ...current, [name]: value }))
+    setTripDetails((current) => {
+      if (name === 'packageType') {
+        const nextPackages = value === 'Group' ? groupPackages : privatePackages
+        return {
+          ...current,
+          packageType: value,
+          packageTitle: nextPackages[0]?.title ?? '',
+        }
+      }
+      return { ...current, [name]: value }
+    })
+    setSubmitted(false)
   }
 
   return (
@@ -158,12 +173,12 @@ function MainLayout() {
                 <p className="mt-2">Our travel team will confirm package availability and final pricing with you.</p>
                 <dl className="mt-5 space-y-3 border-t border-[#e5d7b8] pt-4">
                   <div className="flex flex-wrap justify-between gap-2">
-                    <dt>Group package</dt>
-                    <dd className="font-medium text-[#111827]">{selectedGroupPackage?.title}</dd>
+                    <dt>{tripDetails.packageType} package</dt>
+                    <dd className="font-medium text-[#111827]">{selectedPackage?.title}</dd>
                   </div>
                   <div className="flex flex-wrap justify-between gap-2">
                     <dt>Duration</dt>
-                    <dd className="font-medium text-[#111827]">{selectedGroupPackage?.duration}</dd>
+                    <dd className="font-medium text-[#111827]">{selectedPackage?.duration}</dd>
                   </div>
                   <div className="flex flex-wrap justify-between gap-2">
                     <dt>Travelers</dt>
@@ -173,14 +188,23 @@ function MainLayout() {
                     <dt>Preferred dates</dt>
                     <dd className="font-medium text-[#111827]">{tripDetails.preferredDates}</dd>
                   </div>
-                  <div className="flex flex-wrap justify-between gap-2">
-                    <dt>Price per person</dt>
-                    <dd className="font-medium text-[#111827]">PKR {pricePerPerson.toLocaleString('en-US')}</dd>
-                  </div>
-                  <div className="flex flex-wrap justify-between gap-2 border-t border-[#e5d7b8] pt-3 text-base">
-                    <dt className="font-semibold text-[#111827]">Estimated total</dt>
-                    <dd className="font-bold text-[#111827]">PKR {estimatedTotal.toLocaleString('en-US')}</dd>
-                  </div>
+                  {tripDetails.packageType === 'Group' ? (
+                    <>
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <dt>Price per person</dt>
+                        <dd className="font-medium text-[#111827]">PKR {pricePerPerson.toLocaleString('en-US')}</dd>
+                      </div>
+                      <div className="flex flex-wrap justify-between gap-2 border-t border-[#e5d7b8] pt-3 text-base">
+                        <dt className="font-semibold text-[#111827]">Estimated total</dt>
+                        <dd className="font-bold text-[#111827]">PKR {estimatedTotal.toLocaleString('en-US')}</dd>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex flex-wrap justify-between gap-2 border-t border-[#e5d7b8] pt-3 text-base">
+                      <dt className="font-semibold text-[#111827]">Package price</dt>
+                      <dd className="font-bold text-[#111827]">{selectedPackage?.price ?? 'Contact for pricing'}</dd>
+                    </div>
+                  )}
                 </dl>
                 <p className="mt-4 text-xs">This is a tentative estimate, not a confirmed booking.</p>
               </div>
@@ -211,7 +235,22 @@ function MainLayout() {
                   <input required type="text" name="preferredDates" value={tripDetails.preferredDates} onChange={handleTripDetailsChange} className="w-full rounded-2xl border border-[#e5d7b8] bg-white px-4 py-3 text-sm outline-none focus:border-[#d9a84e]" placeholder="e.g. July 2026" />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="mb-2 block text-sm font-medium text-[#374151]" htmlFor="trip-package">Choose a group package</label>
+                  <label className="mb-2 block text-sm font-medium text-[#374151]" htmlFor="trip-package-type">Package type</label>
+                  <select
+                    id="trip-package-type"
+                    required
+                    name="packageType"
+                    value={tripDetails.packageType}
+                    onChange={handleTripDetailsChange}
+                    className="mb-3 w-full rounded-2xl border border-[#e5d7b8] bg-white px-4 py-3 text-sm outline-none focus:border-[#d9a84e]"
+                  >
+                    <option value="Private">Private packages</option>
+                    <option value="Group">Group packages</option>
+                  </select>
+
+                  <label className="mb-2 block text-sm font-medium text-[#374151]" htmlFor="trip-package">
+                    Choose a {tripDetails.packageType.toLowerCase()} package
+                  </label>
                   <select
                     id="trip-package"
                     required
@@ -220,16 +259,25 @@ function MainLayout() {
                     onChange={handleTripDetailsChange}
                     className="w-full rounded-2xl border border-[#e5d7b8] bg-white px-4 py-3 text-sm outline-none focus:border-[#d9a84e]"
                   >
-                    {groupPackages.map((pkg) => (
+                    {(tripDetails.packageType === 'Group' ? groupPackages : privatePackages).map((pkg) => (
                       <option key={pkg.title} value={pkg.title}>
-                        {pkg.title} — {pkg.duration} — PKR {(pkg.groupPricing?.perPerson ?? 0).toLocaleString('en-US')} per person
+                        {pkg.title} — {pkg.duration}
+                        {tripDetails.packageType === 'Group'
+                          ? ` — PKR ${(pkg.groupPricing?.perPerson ?? 0).toLocaleString('en-US')} per person`
+                          : ` — ${pkg.price}`}
                       </option>
                     ))}
                   </select>
-                  <div aria-live="polite" className="mt-3 flex flex-wrap justify-between gap-2 rounded-2xl bg-[#fff8e8] px-4 py-3 text-sm">
-                    <span className="text-[#6b7280]">PKR {pricePerPerson.toLocaleString('en-US')} per person × {travelerCount} {travelerCount === 1 ? 'traveler' : 'travelers'}</span>
-                    <span className="font-semibold text-[#111827]">Estimated total: PKR {estimatedTotal.toLocaleString('en-US')}</span>
-                  </div>
+                  {tripDetails.packageType === 'Group' ? (
+                    <div aria-live="polite" className="mt-3 flex flex-wrap justify-between gap-2 rounded-2xl bg-[#fff8e8] px-4 py-3 text-sm">
+                      <span className="text-[#6b7280]">PKR {pricePerPerson.toLocaleString('en-US')} per person × {travelerCount} {travelerCount === 1 ? 'traveler' : 'travelers'}</span>
+                      <span className="font-semibold text-[#111827]">Estimated total: PKR {estimatedTotal.toLocaleString('en-US')}</span>
+                    </div>
+                  ) : (
+                    <div aria-live="polite" className="mt-3 rounded-2xl bg-[#fff8e8] px-4 py-3 text-sm text-[#6b7280]">
+                      Private package pricing varies by hotel category, transport, season, and group size.
+                    </div>
+                  )}
                 </div>
                 <div className="md:col-span-2">
                   <label className="mb-2 block text-sm font-medium text-[#374151]">Trip notes</label>
